@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Calcule le nombre de lignes de courant, de disjoncteurs et de ports Novastar pour un écran LED en caissons.">
+<title>Calculateur câbles écran LED</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Plan : une colonne étroite pour le téléphone. Vert = data, rouge = courant, comme sur les plans LEDFUL. */
+:root{
+  --bg:#F1F4F8; --surf:#FFFFFF; --ink:#111B2A; --mut:#536176; --line:#D3DAE4;
+  --data:#0A7A45; --data-soft:#DCF1E5; --pow:#C0281F; --pow-soft:#FBE3E0;
+  --display:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
+  --body:"Atkinson Hyperlegible",Verdana,system-ui,sans-serif;
+  --mono:"JetBrains Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){color-scheme:dark;
+    --bg:#0C1118; --surf:#141C27; --ink:#E6ECF4; --mut:#9AA8BA; --line:#283447;
+    --data:#43CC86; --data-soft:#143324; --pow:#FF7468; --pow-soft:#3D1B18;}
+}
+:root[data-theme="dark"]{color-scheme:dark;
+  --bg:#0C1118; --surf:#141C27; --ink:#E6ECF4; --mut:#9AA8BA; --line:#283447;
+  --data:#43CC86; --data-soft:#143324; --pow:#FF7468; --pow-soft:#3D1B18;}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16.5px/1.6 var(--body)}
+.wrap{max-width:720px;margin:0 auto;padding:8px 16px 56px}
+h1,h2,h3{font-family:var(--display);line-height:1.15;letter-spacing:-.015em;text-wrap:balance}
+h1{font-size:30px;font-weight:800;margin:22px 0 8px}
+h2{font-size:22px;font-weight:800;margin:40px 0 10px}
+h3{font-size:17px;font-weight:700;margin:22px 0 6px}
+p{margin:0 0 12px}
+.lead{color:var(--mut);font-size:17.5px}
+.tag{display:inline-block;font:700 12px/1 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--pow);margin-top:18px}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+nav a{font-size:14px;color:var(--ink);text-decoration:none;border:1px solid var(--line);background:var(--surf);border-radius:999px;padding:5px 12px}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:14px 0}
+.card.pow{border-left:5px solid var(--pow)}
+.card.data{border-left:5px solid var(--data)}
+.note{background:var(--pow-soft);border-radius:12px;padding:12px 14px;margin:14px 0}
+.note b{color:var(--pow)}
+.ok{background:var(--data-soft);border-radius:12px;padding:12px 14px;margin:14px 0}
+.tbl{overflow-x:auto;margin:12px 0}
+table{border-collapse:collapse;width:100%;background:var(--surf);font-size:15px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--bg);font-weight:700}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+code,.m{font-family:var(--mono);font-size:.92em}
+ol,ul{padding-left:22px;margin:0 0 12px} li{margin-bottom:6px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+@media (max-width:440px){.form{grid-template-columns:1fr}}
+label{display:block;font-size:14px;color:var(--mut);margin-bottom:3px}
+input{width:100%;font:400 17px var(--mono);color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:9px 10px}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--data);outline-offset:2px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
+button{font:700 14px var(--body);background:var(--surf);color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer}
+button.on{border-color:var(--data);background:var(--data-soft)}
+.res{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;margin-top:14px}
+@media (max-width:440px){.res{grid-template-columns:1fr}}
+.big{font:800 34px/1 var(--display);margin:4px 0 2px}
+.pow .big{color:var(--pow)} .data .big{color:var(--data)}
+.res small{display:block;color:var(--mut);font-size:14px;line-height:1.4}
+.lines{font-size:15px;margin:8px 0 0;padding-left:18px}
+.err{color:var(--pow);font-weight:700;font-size:14.5px;margin:8px 0 0}
+svg{display:block;width:100%;height:auto;max-width:520px;margin:6px auto 0}
+.foot{color:var(--mut);font-size:14px;margin-top:36px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p class="tag">Écrans LED en caissons</p>
+<h1>Calculateur : câbles de courant et ports data</h1>
+<p class="lead">Entre la taille de l’écran et les caractéristiques d’un caisson. Le calculateur donne le nombre de lignes de courant, de disjoncteurs, de ports Novastar et de câbles.</p>
+<div class="presets" role="group" aria-label="Exemples">
+<button type="button" data-p="6,4" id="pPetit">Petit écran 6 × 4</button>
+<button type="button" data-p="8,4" id="pGrand">Grand écran 8 × 4</button>
+<button type="button" data-p="10,6" id="pAutre">Autre exemple 10 × 6</button>
+</div>
+<div class="card">
+<div class="form">
+<div><label for="cols">Caissons en largeur (colonnes)</label><input id="cols" type="number" min="1" step="1" value="8" inputmode="numeric"></div>
+<div><label for="rows">Caissons en hauteur (rangées)</label><input id="rows" type="number" min="1" step="1" value="4" inputmode="numeric"></div>
+<div><label for="cw">Largeur d’un caisson (mm)</label><input id="cw" type="number" min="1" value="640" inputmode="decimal"></div>
+<div><label for="ch">Hauteur d’un caisson (mm)</label><input id="ch" type="number" min="1" value="480" inputmode="decimal"></div>
+<div><label for="pitch">Pas de pixel (mm)</label><input id="pitch" type="number" min="0.5" step="0.01" value="2.5" inputmode="decimal"></div>
+<div><label for="watt">Puissance max d’un caisson (W)</label><input id="watt" type="number" min="1" value="200" inputmode="decimal"></div>
+<div><label for="brk">Disjoncteur par ligne (A)</label><input id="brk" type="number" min="1" value="16" inputmode="decimal"></div>
+<div><label for="chain">Max en chaîne selon le fabricant (vide si inconnu)</label><input id="chain" type="number" min="1" placeholder="inconnu" inputmode="numeric"></div>
+<div><label for="cap">Pixels par port Novastar</label><input id="cap" type="number" min="1000" value="650000" inputmode="numeric"></div>
+<div><label for="volt">Tension (V)</label><input id="volt" type="number" min="100" value="220" inputmode="numeric"></div>
+</div>
+<p class="err" id="err" hidden></p>
+</div>
+<div class="res">
+<div class="card pow"><small>Lignes de courant</small><div class="big" id="oLines">4</div><small id="oLinesTxt"></small><ul class="lines" id="oLinesList"></ul></div>
+<div class="card data"><small>Ports Novastar</small><div class="big" id="oPorts">3</div><small id="oPortsTxt"></small><ul class="lines" id="oPortsList"></ul></div>
+</div>
+<div class="card"><svg id="pic" viewBox="0 0 360 200" role="img" aria-label="Schéma de répartition des caissons"></svg><small id="picTxt" style="color:var(--mut);display:block;margin-top:6px"></small></div>
+<div class="card"><div class="tbl" style="margin:0"><table id="oTable"></table></div></div>
+
+
+<div class="ok"><b>Les règles utilisées.</b> Une ligne ne dépasse jamais 80 % du calibre de son disjoncteur (16 A × 0,8 × 220 V = 2 816 W). Un port transporte au plus le nombre de pixels indiqué (650 000 par défaut). Caissons par ligne et par port : arrondis vers le bas. Nombre de lignes et de ports : arrondis vers le haut. Les lignes suivent les rangées, les chaînes data suivent les colonnes ou les rangées.</div>
+<p class="foot">Outil d’aide au calcul. Vérifie toujours la puissance réelle des caissons, la limite de chaînage du fabricant et la capacité de ton boîtier Novastar sur leurs fiches. Le choix des disjoncteurs, des câbles et du différentiel revient à un électricien.</p>
+</div>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var ids = ['cols','rows','cw','ch','pitch','watt','brk','chain','cap','volt'];
+  function fr(n){ return Math.round(n).toLocaleString('fr-FR').replace(/[\s\u202f]/g,'\u00a0'); }
+  function f1(n){ return n.toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1}); }
+  function splitEven(total, maxPer){ var k = Math.ceil(total/maxPer), out = [], base = Math.floor(total/k), extra = total % k; for(var i=0;i<k;i++) out.push(base + (i<extra?1:0)); return out; }
+
+  function compute(v){
+    var n = v.cols*v.rows;
+    var px = Math.round(v.cw/v.pitch)*Math.round(v.ch/v.pitch);
+    var lineW = v.brk*0.8*v.volt;
+    var perLine = Math.floor(lineW/v.watt);
+    if(v.chain) perLine = Math.min(perLine, v.chain);
+    var lines = [];
+    if(perLine >= 1){
+      if(perLine >= v.cols){
+        var rpl = Math.floor(perLine/v.cols);
+        var groups = splitEven(v.rows, rpl);
+        groups.forEach(function(g){ lines.push({n:g*v.cols, label: g + (g>1?' rangées':' rangée')}); });
+      } else {
+        var segs = splitEven(v.cols, perLine);
+        for(var r=0;r<v.rows;r++) segs.forEach(function(s){ lines.push({n:s, label:'morceau de rangée'}); });
+      }
+    }
+    var perPort = Math.floor(v.cap/px);
+    var portsV = [], portsH = [];
+    if(perPort >= 1){
+      if(perPort >= v.rows){ splitEven(v.cols, Math.floor(perPort/v.rows)).forEach(function(c){ portsV.push({n:c*v.rows, label:c+(c>1?' colonnes':' colonne')}); }); }
+      if(perPort >= v.cols){ splitEven(v.rows, Math.floor(perPort/v.cols)).forEach(function(r){ portsH.push({n:r*v.cols, label:r+(r>1?' rangées':' rangée')}); }); }
+      if(!portsV.length && !portsH.length){ splitEven(n, perPort).forEach(function(k){ portsV.push({n:k, label:'chaîne'}); }); }
+    }
+    var ports, mode;
+    if(portsV.length && (!portsH.length || portsV.length <= portsH.length)){ ports = portsV; mode = 'v'; } else { ports = portsH; mode = 'h'; }
+    var free = perPort >= 1 ? splitEven(n, perPort) : [];
+    if(free.length && free.length < ports.length){ ports = free.map(function(k){ return {n:k, label:'chaîne qui coupe une colonne'}; }); mode = 'v'; }
+    return {n:n, px:px, lineW:lineW, perLine:perLine, lines:lines, perPort:perPort, ports:ports, mode:mode,
+      totW:n*v.watt, totA:n*v.watt/v.volt, resW:Math.round(v.cw/v.pitch)*v.cols, resH:Math.round(v.ch/v.pitch)*v.rows};
+  }
+  window.ledCompute = compute;
+
+  function draw(v, r){
+    var W=340, cw = Math.min(40, W/v.cols), ch = Math.min(26, 150/v.rows), x0 = (360-cw*v.cols)/2, y0 = 14;
+    var s = '', k = 0, starts = [];
+    r.ports.forEach(function(p, i){
+      var cells = p.n;
+      for(var j=0;j<cells;j++){
+        var idx = k+j, c, rr;
+        if(r.mode==='v'){ c = Math.floor(idx/v.rows); rr = v.rows-1-(idx%v.rows); } else { rr = v.rows-1-Math.floor(idx/v.cols); c = idx%v.cols; }
+        var fill = i%2===0 ? 'var(--data-soft)' : 'var(--surf)';
+        s += '<rect x="'+(x0+c*cw)+'" y="'+(y0+rr*ch)+'" width="'+cw+'" height="'+ch+'" fill="'+fill+'" stroke="var(--line)"/>';
+        if(j===0) starts.push([x0+c*cw+cw/2, y0+rr*ch+ch/2, i+1]);
+      }
+      k += cells;
+    });
+    starts.forEach(function(st){ s += '<circle cx="'+st[0]+'" cy="'+st[1]+'" r="8" fill="var(--data)"/><text x="'+st[0]+'" y="'+(st[1]+4)+'" text-anchor="middle" style="fill:var(--bg);font:700 11px var(--body)">P'+st[2]+'</text>'; });
+    var yb = y0+ch*v.rows+18;
+    s += '<text x="180" y="'+yb+'" text-anchor="middle" style="fill:var(--mut);font:400 12px var(--body)">Une bande par port · rond vert = premier caisson</text>';
+    $('pic').setAttribute('viewBox','0 0 360 '+(yb+8));
+    $('pic').innerHTML = s;
+    $('picTxt').textContent = r.mode==='v' ? 'Chaînes en colonnes (zigzag vertical), départ en bas.' : 'Chaînes en rangées (zigzag horizontal), départ en bas.';
+  }
+
+  function read(){
+    var v = {}, bad = '';
+    ids.forEach(function(id){ var x = $(id).value.trim(); v[id] = x === '' ? null : parseFloat(x.replace(',','.')); });
+    ['cols','rows','cw','ch','pitch','watt','brk','cap','volt'].forEach(function(id){ if(!(v[id] > 0) && !bad) bad = id; });
+    if(v.chain !== null && !(v.chain >= 1)) bad = 'chain';
+    return {v:v, bad:bad};
+  }
+  var names = {cols:'le nombre de colonnes',rows:'le nombre de rangées',cw:'la largeur du caisson',ch:'la hauteur du caisson',pitch:'le pas',watt:'la puissance',brk:'le calibre du disjoncteur',cap:'les pixels par port',volt:'la tension',chain:'la limite de chaînage'};
+
+  function render(){
+    var o = read(), err = $('err');
+    if(o.bad){ err.textContent = 'Entre un nombre positif pour ' + names[o.bad] + '.'; err.hidden = false; return; }
+    err.hidden = true;
+    var v = o.v; v.cols = Math.round(v.cols); v.rows = Math.round(v.rows);
+    var r = compute(v);
+    if(r.perLine < 1){ err.textContent = 'Un seul caisson dépasse la capacité d’une ligne : il faut un disjoncteur plus gros.'; err.hidden = false; return; }
+    if(r.perPort < 1){ err.textContent = 'Un seul caisson dépasse la capacité d’un port : vérifie le pas et les pixels par port.'; err.hidden = false; return; }
+    $('oLines').textContent = r.lines.length;
+    $('oLinesTxt').textContent = 'Au plus ' + r.perLine + ' caissons par ligne (' + fr(r.lineW) + ' W sur ' + v.brk + ' A)';
+    $('oLinesList').innerHTML = r.lines.map(function(l,i){ var w = l.n*v.watt; return '<li>L'+(i+1)+' : '+l.n+' caissons ('+l.label+') · '+fr(w)+' W · '+f1(w/v.volt)+' A</li>'; }).join('');
+    $('oPorts').textContent = r.ports.length;
+    $('oPortsTxt').textContent = 'Au plus ' + r.perPort + ' caissons par port (' + fr(r.px) + ' pixels par caisson)';
+    $('oPortsList').innerHTML = r.ports.map(function(p,i){ return '<li>Port '+(i+1)+' : '+p.n+' caissons ('+p.label+') · '+fr(p.n*r.px)+'\u00a0px</li>'; }).join('');
+    var rows = [
+      ['Caissons', v.cols+' × '+v.rows+' = '+r.n],
+      ['Résolution de l’écran', r.resW+' × '+r.resH+' = '+fr(r.resW*r.resH)+' pixels'],
+      ['Puissance totale max', fr(r.totW)+' W · '+f1(r.totA)+' A'+(r.totA>32?' → triphasé conseillé':'')],
+      ['Disjoncteurs de ligne', r.lines.length+' × '+v.brk+' A'],
+      ['Câbles longs', r.lines.length+' courant · '+r.ports.length+' data'],
+      ['Cordons courts entre caissons', (r.n-r.lines.length)+' courant · '+(r.n-r.ports.length)+' data'],
+      ['Avec boucle de secours', (r.ports.length*2)+' ports au total']
+    ];
+    $('oTable').innerHTML = rows.map(function(x){ return '<tr><th scope="row">'+x[0]+'</th><td class="n">'+x[1]+'</td></tr>'; }).join('');
+    draw(v, r);
+  }
+  ids.forEach(function(id){ $(id).addEventListener('input', render); });
+  document.querySelectorAll('.presets button').forEach(function(b){
+    b.addEventListener('click', function(){
+      var p = b.getAttribute('data-p').split(','); $('cols').value = p[0]; $('rows').value = p[1];
+      document.querySelectorAll('.presets button').forEach(function(x){ x.classList.toggle('on', x===b); });
+      render();
+    });
+  });
+  $('pGrand').classList.add('on');
+  render();
+})();
+</script>
+</body>
+</html>
